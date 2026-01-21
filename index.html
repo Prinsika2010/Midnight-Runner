@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Midnight City Runner</title>
+<style>
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #020617, #000);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  font-family: Arial, sans-serif;
+  color: white;
+  overflow: hidden;
+  touch-action: none;
+}
+canvas {
+  border-radius: 18px;
+  box-shadow: 0 0 40px #38bdf8;
+}
+.overlay {
+  position: absolute;
+  text-align: center;
+}
+button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #6366f1;
+  color: white;
+  cursor: pointer;
+  margin: 5px;
+  font-size: 16px;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game" width="360" height="600"></canvas>
+<div class="overlay" id="overlay"></div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const overlay = document.getElementById("overlay");
+const lanes = [70, 160, 250];
+
+let player, obstacles, rain, speed, score, gameOver, loopId;
+
+function resetGame() {
+  player = { lane: 1, y: 480, w: 30, h: 50 };
+  obstacles = [];
+  rain = Array.from({ length: 60 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    v: 4 + Math.random() * 4
+  }));
+  speed = 4;
+  score = 0;
+  gameOver = false;
+  overlay.innerHTML = "";
+  if(loopId) cancelAnimationFrame(loopId);
+  loopId = requestAnimationFrame(loop);
+}
+
+/* Desktop controls (optional) */
+document.addEventListener("keydown", e => {
+  if(gameOver) return;
+  if(e.key === "ArrowLeft" && player.lane > 0) player.lane--;
+  if(e.key === "ArrowRight" && player.lane < 2) player.lane++;
+});
+
+/* Mobile controls: tap left/right */
+canvas.addEventListener("touchstart", e => {
+  if(gameOver) return;
+  const touchX = e.touches[0].clientX;
+  if(touchX < canvas.width / 2 && player.lane > 0) player.lane--;
+  if(touchX >= canvas.width / 2 && player.lane < 2) player.lane++;
+});
+
+/* Obstacles spawn */
+setInterval(() => {
+  if(!gameOver) obstacles.push({ lane: Math.floor(Math.random() * 3), y: -60 });
+}, 900);
+
+/* Drawing functions */
+function drawCity() {
+  ctx.fillStyle = "#020617";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let i=0;i<14;i++){
+    ctx.fillStyle = "rgba(56,189,248,0.12)";
+    ctx.fillRect(i*30, (score*0.3)%80, 18, canvas.height);
+  }
+  ctx.strokeStyle="#38bdf8";
+  ctx.lineWidth=2;
+  ctx.strokeRect(40,0,280,canvas.height);
+  ctx.fillStyle="rgba(56,189,248,0.08)";
+  lanes.forEach(x => ctx.fillRect(x-25,0,50,canvas.height));
+}
+
+function drawRain() {
+  ctx.strokeStyle = "rgba(148,163,184,0.6)";
+  rain.forEach(r=>{
+    ctx.beginPath();
+    ctx.moveTo(r.x,r.y);
+    ctx.lineTo(r.x,r.y+10);
+    ctx.stroke();
+    r.y += r.v;
+    if(r.y > canvas.height) r.y = -10;
+  });
+}
+
+function drawPlayer() {
+  ctx.shadowBlur = 25;
+  ctx.shadowColor = "#22d3ee";
+  ctx.fillStyle = "#22d3ee";
+  ctx.fillRect(lanes[player.lane]-15, player.y, player.w, player.h);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle="white"; ctx.lineWidth=1.5;
+  ctx.strokeRect(lanes[player.lane]-15, player.y, player.w, player.h);
+}
+
+function drawObstacles() {
+  ctx.fillStyle="#fb7185";
+  ctx.shadowBlur=20; ctx.shadowColor="#fb7185";
+  obstacles.forEach(o=>{
+    o.y += speed;
+    ctx.fillRect(lanes[o.lane]-20,o.y,40,60);
+    if(o.y+60>player.y && o.y<player.y+player.h && o.lane===player.lane) gameOver=true;
+  });
+  ctx.shadowBlur=0;
+  obstacles = obstacles.filter(o=>o.y < canvas.height+80);
+}
+
+function drawUI() {
+  ctx.fillStyle="white";
+  ctx.font="16px Arial";
+  ctx.fillText("Score: "+score,20,30);
+}
+
+/* Main loop */
+function loop() {
+  drawCity();
+  drawRain();
+  drawPlayer();
+  drawObstacles();
+  drawUI();
+  if(!gameOver){
+    score++;
+    if(score % 400 === 0) speed += 0.5;
+    loopId = requestAnimationFrame(loop);
+  } else {
+    overlay.innerHTML = `<h2>Game Over</h2><p>Score: ${score}</p><button onclick="resetGame()">Play Again</button>`;
+  }
+}
+
+resetGame();
+</script>
+
+</body>
+</html>
